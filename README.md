@@ -1,5 +1,7 @@
 # Деплой frontend на собственный сервер
 
+https://api2.shtaiger.kitek-pg.ru/
+
 _После выполнения работы frontend должен открываться по адресу `https://api2.<логин>.kitek-pg.ru/`, а API — по адресу `https://api2.<логин>.kitek-pg.ru/api/`._
 
 ## Обозначения

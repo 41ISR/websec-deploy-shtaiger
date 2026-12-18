@@ -1,0 +1,62 @@
+name: Deploy frontend
+
+on:
+    push:
+        branches:
+            - staging
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+concurrency:
+    group: deploy-api2
+    cancel-in-progress: false
+
+jobs:
+    deploy:
+        runs-on: ubuntu-latest
+
+        steps:
+            - name: Checkout
+              uses: actions/checkout@v4
+
+            - name: Setup Node.js
+              uses: actions/setup-node@v4
+              with:
+                  node-version: 22
+                  cache: npm
+                  cache-dependency-path: package-lock.json
+
+            - name: Install dependencies
+              run: npm ci
+
+            - name: Build
+              env:
+                  VITE_API_URL: ${{ vars.VITE_API_URL }}
+              run: npm run build
+
+            - name: Prepare SSH
+              env:
+                  SERVER_SSH_KEY: ${{ secrets.SERVER_SSH_KEY }}
+                  SERVER_KNOWN_HOSTS: ${{ secrets.SERVER_KNOWN_HOSTS }}
+              run: |
+                  set -euo pipefail
+                  install -m 700 -d "$HOME/.ssh"
+                  printf '%s\n' "$SERVER_SSH_KEY" > "$HOME/.ssh/deploy_key"
+                  chmod 600 "$HOME/.ssh/deploy_key"
+                  printf '%s\n' "$SERVER_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+                  chmod 600 "$HOME/.ssh/known_hosts"
+
+            - name: Deploy with rsync
+              env:
+                  SERVER_HOST: ${{ secrets.SERVER_HOST }}
+                  SERVER_USER: ${{ secrets.SERVER_USER }}
+                  SERVER_PORT: ${{ secrets.SERVER_PORT }}
+              run: |
+                  set -euo pipefail
+
+                  SSH_OPTIONS="-i $HOME/.ssh/deploy_key -p $SERVER_PORT -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$HOME/.ssh/known_hosts"
+
+                  rsync -az --delete -e "ssh $SSH_OPTIONS" \
+                    dist/ "$SERVER_USER@$SERVER_HOST:/srv/app/marketplace-frontend/"
